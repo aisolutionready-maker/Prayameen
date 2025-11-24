@@ -1,0 +1,1545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AmeenPray — Real-time Prayer Sharing</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Firebase SDK -->
+    <script type="module">
+        // Import the functions you need from the SDKs you need
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getFirestore, collection, addDoc, updateDoc, doc, onSnapshot, orderBy, query, increment, getDocs, where, serverTimestamp, deleteDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+        
+        // Your web app's Firebase configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyDDXCYkJvqYXhjZJRDggWq7uVBxHuuonig",
+            authDomain: "ameenpray.firebaseapp.com",
+            databaseURL: "https://ameenpray-default-rtdb.firebaseio.com",
+            projectId: "ameenpray",
+            storageBucket: "ameenpray.firebasestorage.app",
+            messagingSenderId: "370204393366",
+            appId: "1:370204393366:web:6270c1cec2c83d355c67b7",
+            measurementId: "G-FT55T1Q220"
+        };
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+        
+        // Make Firebase available globally
+        window.firebase = { 
+            db, 
+            auth,
+            collection, 
+            addDoc, 
+            updateDoc, 
+            doc, 
+            onSnapshot, 
+            orderBy, 
+            query,
+            increment,
+            getDocs,
+            where,
+            serverTimestamp,
+            deleteDoc,
+            signInAnonymously,
+            onAuthStateChanged
+        };
+        
+        console.log("Firebase initialized successfully!");
+    </script>
+    
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --secondary: #7c3aed;
+            --accent: #10b981;
+            --background: #0f172a;
+            --card: #1e293b;
+            --text: #f1f5f9;
+            --text-muted: #94a3b8;
+            --border: #334155;
+            --success: #22c55e;
+            --warning: #f59e0b;
+            --error: #ef4444;
+            --premium: #f59e0b;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        body {
+            background: var(--background);
+            color: var(--text);
+            line-height: 1.6;
+            min-height: 100vh;
+            padding: 0;
+            margin: 0;
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(37, 99, 235, 0.1) 0%, transparent 20%),
+                radial-gradient(circle at 90% 80%, rgba(124, 58, 237, 0.1) 0%, transparent 20%);
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* Header Styles */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 0;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 30px;
+            position: relative;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .logo-icon {
+            width: 50px;
+            height: 50px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 24px;
+            font-weight: 700;
+            box-shadow: 0 4px 15px rgba(37, 99, 235, 0.3);
+        }
+
+        .logo-text h1 {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 5px;
+            background: linear-gradient(90deg, var(--primary), var(--accent));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .logo-text p {
+            color: var(--text-muted);
+            font-size: 14px;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        /* Connection Status */
+        .connection-status {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .connected {
+            background: rgba(34, 197, 94, 0.2);
+            color: #22c55e;
+            border: 1px solid rgba(34, 197, 94, 0.3);
+        }
+        
+        .disconnected {
+            background: rgba(239, 68, 68, 0.2);
+            color: #ef4444;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 16px;
+            background: var(--card);
+            border-radius: 20px;
+            font-size: 14px;
+            border: 1px solid var(--border);
+            backdrop-filter: blur(10px);
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--success);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        /* Main Layout */
+        .main-layout {
+            display: grid;
+            grid-template-columns: 1fr 350px;
+            gap: 30px;
+        }
+
+        @media (max-width: 768px) {
+            .main-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Card Styles */
+        .card {
+            background: var(--card);
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--border);
+            backdrop-filter: blur(10px);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .card-title {
+            font-size: 20px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* Filters */
+        .filters {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .filter-btn {
+            padding: 8px 16px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            color: var(--text-muted);
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .filter-btn.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        .filter-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        /* Dua Feed */
+        .dua-feed {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            max-height: 600px;
+            overflow-y: auto;
+            padding-right: 10px;
+        }
+
+        .dua-feed::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .dua-feed::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+        }
+
+        .dua-feed::-webkit-scrollbar-thumb {
+            background: var(--primary);
+            border-radius: 10px;
+        }
+
+        /* Dua Item */
+        .dua-item {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid var(--border);
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .dua-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+            border-color: var(--primary);
+        }
+
+        .dua-item.featured {
+            border: 2px solid var(--premium);
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.1), transparent);
+        }
+
+        .featured-badge {
+            position: absolute;
+            top: -10px;
+            right: 20px;
+            background: var(--premium);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .dua-text {
+            font-size: 16px;
+            line-height: 1.6;
+            margin-bottom: 15px;
+        }
+
+        .dua-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 14px;
+            color: var(--text-muted);
+        }
+
+        .dua-category {
+            display: inline-block;
+            padding: 4px 12px;
+            background: rgba(37, 99, 235, 0.2);
+            border-radius: 20px;
+            font-size: 12px;
+            color: var(--primary);
+        }
+
+        .dua-actions {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .ameen-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            background: rgba(16, 185, 129, 0.1);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            border-radius: 20px;
+            color: var(--accent);
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .ameen-btn:hover {
+            background: rgba(16, 185, 129, 0.2);
+            transform: scale(1.05);
+        }
+
+        .ameen-btn.ameened {
+            background: rgba(16, 185, 129, 0.3);
+            color: white;
+        }
+
+        .ameen-count {
+            font-weight: 700;
+            font-size: 16px;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 8px;
+        }
+
+        .action-btn {
+            padding: 6px 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 12px;
+        }
+
+        .action-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text);
+        }
+
+        .action-btn.delete:hover {
+            background: rgba(239, 68, 68, 0.2);
+            color: var(--error);
+            border-color: var(--error);
+        }
+
+        /* Form Styles */
+        .dua-form textarea {
+            width: 100%;
+            min-height: 120px;
+            padding: 16px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            color: var(--text);
+            font-size: 16px;
+            resize: vertical;
+            margin-bottom: 15px;
+            transition: border-color 0.3s ease;
+        }
+
+        .dua-form textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+
+        .form-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .category-select {
+            padding: 10px 16px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            font-size: 14px;
+            cursor: pointer;
+            flex: 1;
+        }
+
+        .submit-btn {
+            padding: 12px 24px;
+            background: linear-gradient(90deg, var(--primary), var(--secondary));
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .submit-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(37, 99, 235, 0.4);
+        }
+
+        .submit-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Stats Card */
+        .stats-card {
+            margin-top: 30px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .stat-item {
+            text-align: center;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 12px;
+            transition: transform 0.3s ease;
+        }
+
+        .stat-item:hover {
+            transform: translateY(-2px);
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 14px;
+            color: var(--text-muted);
+        }
+
+        /* Quick Actions */
+        .quick-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .quick-btn {
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            color: var(--text);
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .quick-btn:hover {
+            background: rgba(37, 99, 235, 0.1);
+            border-color: var(--primary);
+            transform: translateY(-2px);
+        }
+
+        /* Toast Notifications */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 16px 24px;
+            background: var(--card);
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+            border-left: 4px solid var(--success);
+            transform: translateX(150%);
+            transition: transform 0.4s ease;
+            z-index: 1000;
+            max-width: 350px;
+            backdrop-filter: blur(10px);
+        }
+
+        .toast.show {
+            transform: translateX(0);
+        }
+
+        .toast-title {
+            font-weight: 600;
+            margin-bottom: 5px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .toast-message {
+            color: var(--text-muted);
+            font-size: 14px;
+        }
+
+        /* Empty State */
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-muted);
+        }
+
+        .empty-state i {
+            font-size: 48px;
+            margin-bottom: 15px;
+            opacity: 0.5;
+        }
+
+        /* Loading */
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 30px;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid rgba(255, 255, 255, 0.1);
+            border-left: 4px solid var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Footer */
+        footer {
+            margin-top: 50px;
+            text-align: center;
+            padding: 20px;
+            color: var(--text-muted);
+            font-size: 14px;
+            border-top: 1px solid var(--border);
+        }
+
+        /* Live Update Indicator */
+        .live-update-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: rgba(34, 197, 94, 0.1);
+            color: var(--success);
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            margin-left: 10px;
+        }
+        
+        /* New Badge */
+        .new-badge {
+            background: var(--accent);
+            color: white;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 10px;
+            margin-left: 8px;
+            animation: glow 2s infinite;
+        }
+        
+        @keyframes glow {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        /* Advanced Features */
+        .feature-toggle {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 15px 0;
+        }
+
+        .toggle-label {
+            font-size: 14px;
+            color: var(--text-muted);
+        }
+
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 24px;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: var(--border);
+            transition: .4s;
+            border-radius: 24px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider {
+            background-color: var(--primary);
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(26px);
+        }
+
+        /* Prayer Times */
+        .prayer-times {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .prayer-time {
+            text-align: center;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 8px;
+            font-size: 12px;
+        }
+
+        .prayer-name {
+            color: var(--text-muted);
+            margin-bottom: 5px;
+        }
+
+        .prayer-time-value {
+            font-weight: 600;
+            color: var(--primary);
+        }
+
+        /* Achievement Badges */
+        .achievements {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        .achievement-badge {
+            padding: 6px 12px;
+            background: rgba(245, 158, 11, 0.1);
+            border: 1px solid rgba(245, 158, 11, 0.3);
+            border-radius: 20px;
+            font-size: 12px;
+            color: var(--premium);
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 2000;
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-content {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: var(--card);
+            padding: 30px;
+            border-radius: 16px;
+            max-width: 500px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .close-modal {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-size: 24px;
+            cursor: pointer;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            .header-actions {
+                flex-direction: column;
+                gap: 10px;
+                align-items: flex-start;
+            }
+            
+            .prayer-times {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .form-actions {
+                flex-direction: column;
+            }
+            
+            .category-select, .submit-btn {
+                width: 100%;
+            }
+        }
+
+        /* Dark Mode Toggle */
+        .theme-toggle {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 18px;
+            padding: 8px;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+
+        .theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text);
+        }
+    </style>
+</head>
+<body>
+    <div class="connection-status" id="connectionStatus">
+        <i class="fas fa-wifi"></i>
+        <span>Connecting to Firebase...</span>
+    </div>
+
+    <!-- Settings Modal -->
+    <div class="modal" id="settingsModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="card-title"><i class="fas fa-cog"></i> Settings</h2>
+                <button class="close-modal" id="closeSettings">&times;</button>
+            </div>
+            <div class="feature-toggle">
+                <span class="toggle-label">Sound Notifications</span>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="soundToggle" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+            <div class="feature-toggle">
+                <span class="toggle-label">Desktop Notifications</span>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="desktopNotifications">
+                    <span class="slider"></span>
+                </label>
+            </div>
+            <div class="feature-toggle">
+                <span class="toggle-label">Auto-refresh</span>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="autoRefresh" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+            <button class="submit-btn" style="margin-top: 20px; width: 100%;" onclick="saveSettings()">
+                <i class="fas fa-save"></i> Save Settings
+            </button>
+        </div>
+    </div>
+
+    <div class="container">
+        <header>
+            <div class="logo">
+                <div class="logo-icon">AP</div>
+                <div class="logo-text">
+                    <h1>AmeenPray <span class="live-update-indicator"><i class="fas fa-circle"></i> LIVE</span></h1>
+                    <p>Share your prayers, receive Ameen from others - Real updates across all users</p>
+                </div>
+            </div>
+            <div class="header-actions">
+                <button class="theme-toggle" id="themeToggle" title="Toggle theme">
+                    <i class="fas fa-moon"></i>
+                </button>
+                <button class="filter-btn" id="settingsBtn" title="Settings">
+                    <i class="fas fa-cog"></i>
+                </button>
+                <div class="status-indicator">
+                    <div class="status-dot"></div>
+                    <span>Firebase Connected</span>
+                </div>
+            </div>
+        </header>
+
+        <div class="main-layout">
+            <main>
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title"><i class="fas fa-pray"></i> Recent Prayers</h2>
+                        <div class="filters">
+                            <button class="filter-btn active" data-filter="all">
+                                <i class="fas fa-layer-group"></i> All
+                            </button>
+                            <button class="filter-btn" data-filter="health">
+                                <i class="fas fa-heartbeat"></i> Health
+                            </button>
+                            <button class="filter-btn" data-filter="family">
+                                <i class="fas fa-home"></i> Family
+                            </button>
+                            <button class="filter-btn" data-filter="wealth">
+                                <i class="fas fa-coins"></i> Wealth
+                            </button>
+                            <button class="filter-btn" data-filter="other">
+                                <i class="fas fa-star"></i> Other
+                            </button>
+                            <button class="filter-btn" id="sortToggle" data-sort="newest">
+                                <i class="fas fa-sort-amount-down"></i> Newest
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="dua-feed" id="duaFeed">
+                        <div class="loading">
+                            <div class="spinner"></div>
+                            <span>Loading from Firebase...</span>
+                        </div>
+                    </div>
+                </div>
+            </main>
+
+            <aside>
+                <div class="card">
+                    <h2 class="card-title"><i class="fas fa-edit"></i> Share Your Dua</h2>
+                    <div class="dua-form">
+                        <textarea id="duaText" placeholder="Write your prayer here... (You can use #tags for better categorization)"></textarea>
+                        <div class="form-actions">
+                            <select class="category-select" id="duaCategory">
+                                <option value="health">❤️ Health</option>
+                                <option value="family">🏠 Family</option>
+                                <option value="wealth">💰 Wealth</option>
+                                <option value="other">⭐ Other</option>
+                            </select>
+                            <button class="submit-btn" id="submitDua">
+                                <i class="fas fa-paper-plane"></i> Post
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="feature-toggle">
+                        <span class="toggle-label">Make Featured (Premium)</span>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="featuredToggle">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2 class="card-title"><i class="fas fa-bolt"></i> Quick Prayers</h2>
+                    <div class="quick-actions">
+                        <div class="quick-btn" data-text="Please pray for my family's health and happiness 🤲">
+                            <i class="fas fa-heart"></i>
+                            <span>Family Health</span>
+                        </div>
+                        <div class="quick-btn" data-text="May Allah grant me success in my career and finances 💼">
+                            <i class="fas fa-briefcase"></i>
+                            <span>Career Success</span>
+                        </div>
+                        <div class="quick-btn" data-text="Please pray for my recovery from illness 🏥">
+                            <i class="fas fa-stethoscope"></i>
+                            <span>Health Recovery</span>
+                        </div>
+                        <div class="quick-btn" data-text="May Allah guide me to the right path in life 🧭">
+                            <i class="fas fa-compass"></i>
+                            <span>Guidance</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2 class="card-title"><i class="fas fa-clock"></i> Prayer Times</h2>
+                    <div class="prayer-times" id="prayerTimes">
+                        <!-- Prayer times will be loaded here -->
+                    </div>
+                </div>
+
+                <div class="card stats-card">
+                    <h2 class="card-title"><i class="fas fa-chart-bar"></i> Community Stats</h2>
+                    <div class="stats-grid">
+                        <div class="stat-item">
+                            <div class="stat-value" id="totalDuas">0</div>
+                            <div class="stat-label">Total Prayers</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="totalAmeens">0</div>
+                            <div class="stat-label">Total Ameens</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="activeUsers">1</div>
+                            <div class="stat-label">Active Users</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="todayDuas">0</div>
+                            <div class="stat-label">Today's Prayers</div>
+                        </div>
+                    </div>
+                    
+                    <div class="achievements">
+                        <div class="achievement-badge">
+                            <i class="fas fa-medal"></i>
+                            <span>First Prayer</span>
+                        </div>
+                        <div class="achievement-badge">
+                            <i class="fas fa-trophy"></i>
+                            <span>10 Ameens</span>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+        </div>
+
+        <footer>
+            <p>AmeenPray &copy; 2023 | Powered by Firebase - Real-time prayer sharing platform</p>
+            <p class="small" style="margin-top: 10px; color: var(--accent);">
+                <i class="fas fa-sync-alt"></i> True live updates - All users see changes instantly across all devices
+            </p>
+        </footer>
+    </div>
+
+    <div class="toast" id="toast">
+        <div class="toast-title" id="toastTitle">
+            <i class="fas fa-check-circle"></i> Success
+        </div>
+        <div class="toast-message" id="toastMessage">Your prayer has been posted successfully</div>
+    </div>
+
+    <!-- Audio for notifications -->
+    <audio id="notificationSound" src="https://assets.mixkit.co/sfx/preview/mixkit-positive-notification-951.mp3" preload="auto"></audio>
+
+    <script>
+        // Wait for Firebase to initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            const checkFirebase = setInterval(() => {
+                if (window.firebase) {
+                    clearInterval(checkFirebase);
+                    initApp();
+                }
+            }, 100);
+        });
+
+        // DOM elements
+        const duaFeed = document.getElementById('duaFeed');
+        const duaText = document.getElementById('duaText');
+        const submitDua = document.getElementById('submitDua');
+        const duaCategory = document.getElementById('duaCategory');
+        const filterBtns = document.querySelectorAll('.filter-btn');
+        const quickBtns = document.querySelectorAll('.quick-btn');
+        const toast = document.getElementById('toast');
+        const toastTitle = document.getElementById('toastTitle');
+        const toastMessage = document.getElementById('toastMessage');
+        const connectionStatus = document.getElementById('connectionStatus');
+        const settingsModal = document.getElementById('settingsModal');
+        const settingsBtn = document.getElementById('settingsBtn');
+        const closeSettings = document.getElementById('closeSettings');
+        const themeToggle = document.getElementById('themeToggle');
+        const sortToggle = document.getElementById('sortToggle');
+        const featuredToggle = document.getElementById('featuredToggle');
+        const notificationSound = document.getElementById('notificationSound');
+
+        // State variables
+        let currentFilter = 'all';
+        let currentSort = 'newest';
+        let duas = [];
+        let userAmeens = JSON.parse(localStorage.getItem('userAmeens')) || {};
+        let userId = localStorage.getItem('userId') || generateUserId();
+        let lastUpdateTime = Date.now();
+        let userSettings = JSON.parse(localStorage.getItem('userSettings')) || {
+            sound: true,
+            desktopNotifications: false,
+            autoRefresh: true
+        };
+
+        // Initialize settings
+        function initializeSettings() {
+            document.getElementById('soundToggle').checked = userSettings.sound;
+            document.getElementById('desktopNotifications').checked = userSettings.desktopNotifications;
+            document.getElementById('autoRefresh').checked = userSettings.autoRefresh;
+        }
+
+        // Save settings
+        function saveSettings() {
+            userSettings = {
+                sound: document.getElementById('soundToggle').checked,
+                desktopNotifications: document.getElementById('desktopNotifications').checked,
+                autoRefresh: document.getElementById('autoRefresh').checked
+            };
+            localStorage.setItem('userSettings', JSON.stringify(userSettings));
+            showToast('Settings Saved', 'Your preferences have been updated', 'success');
+            settingsModal.style.display = 'none';
+            
+            // Request notification permission if enabled
+            if (userSettings.desktopNotifications && 'Notification' in window) {
+                Notification.requestPermission();
+            }
+        }
+
+        // Generate a unique user ID
+        function generateUserId() {
+            const id = 'user_' + Math.random().toString(36).substr(2, 9);
+            localStorage.setItem('userId', id);
+            return id;
+        }
+
+        // Update connection status
+        function updateConnectionStatus(connected) {
+            if (connected) {
+                connectionStatus.className = 'connection-status connected';
+                connectionStatus.innerHTML = '<i class="fas fa-wifi"></i><span>Connected to Firebase</span>';
+            } else {
+                connectionStatus.className = 'connection-status disconnected';
+                connectionStatus.innerHTML = '<i class="fas fa-wifi-slash"></i><span>Disconnected from Firebase</span>';
+            }
+        }
+
+        // Show toast notification
+        function showToast(title, message, type = 'success') {
+            toastTitle.innerHTML = `<i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle'}"></i> ${title}`;
+            toastMessage.textContent = message;
+            
+            // Set border color based on type
+            if (type === 'error') {
+                toast.style.borderLeftColor = 'var(--error)';
+            } else if (type === 'warning') {
+                toast.style.borderLeftColor = 'var(--warning)';
+            } else {
+                toast.style.borderLeftColor = 'var(--success)';
+            }
+            
+            toast.classList.add('show');
+            
+            // Play sound if enabled
+            if (userSettings.sound && type === 'success') {
+                notificationSound.play().catch(e => console.log('Audio play failed:', e));
+            }
+            
+            // Show desktop notification if enabled
+            if (userSettings.desktopNotifications && Notification.permission === 'granted') {
+                new Notification(title, { body: message, icon: '/favicon.ico' });
+            }
+            
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 4000);
+        }
+
+        // Format date to relative time
+        function formatRelativeTime(dateString) {
+            const date = new Date(dateString);
+            const now = new Date();
+            const diffMs = now - date;
+            const diffSecs = Math.floor(diffMs / 1000);
+            const diffMins = Math.floor(diffSecs / 60);
+            const diffHours = Math.floor(diffMins / 60);
+            const diffDays = Math.floor(diffHours / 24);
+
+            if (diffSecs < 60) return 'Just now';
+            if (diffMins < 60) return `${diffMins} min ago`;
+            if (diffHours < 24) return `${diffHours} hr ago`;
+            if (diffDays < 7) return `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
+            
+            return date.toLocaleDateString();
+        }
+
+        // Render duas to the feed
+        function renderDuas() {
+            let filteredDuas = currentFilter === 'all' 
+                ? [...duas] 
+                : duas.filter(dua => dua.category === currentFilter);
+            
+            // Sort duas
+            if (currentSort === 'newest') {
+                filteredDuas.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+            } else if (currentSort === 'popular') {
+                filteredDuas.sort((a, b) => (b.ameens || 0) - (a.ameens || 0));
+            } else if (currentSort === 'oldest') {
+                filteredDuas.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+            }
+            
+            if (filteredDuas.length === 0) {
+                duaFeed.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fas fa-pray"></i>
+                        <h3>No prayers yet</h3>
+                        <p>Be the first to share a prayer</p>
+                    </div>
+                `;
+                return;
+            }
+
+            duaFeed.innerHTML = filteredDuas.map(dua => {
+                const isNew = Date.now() - new Date(dua.createdAt).getTime() < 30000;
+                const isOwner = dua.createdBy === userId;
+                return `
+                <div class="dua-item ${dua.featured ? 'featured' : ''}" data-id="${dua.id}">
+                    ${dua.featured ? '<div class="featured-badge"><i class="fas fa-crown"></i> Featured</div>' : ''}
+                    <p class="dua-text">${dua.text} ${isNew ? '<span class="new-badge">NEW</span>' : ''}</p>
+                    <div class="dua-meta">
+                        <div>
+                            <span class="dua-category">${getCategoryIcon(dua.category)} ${dua.category}</span>
+                            <span> • ${formatRelativeTime(dua.createdAt)}</span>
+                            ${isOwner ? '<span> • <i class="fas fa-user"></i> Yours</span>' : ''}
+                        </div>
+                        <div class="dua-actions">
+                            <button class="ameen-btn ${userAmeens[dua.id] ? 'ameened' : ''}" data-id="${dua.id}">
+                                <i class="fas fa-hands-praying"></i>
+                                Ameen <span class="ameen-count">${dua.ameens || 0}</span>
+                            </button>
+                            <div class="action-buttons">
+                                <button class="action-btn share-btn" data-id="${dua.id}" title="Share">
+                                    <i class="fas fa-share-alt"></i>
+                                </button>
+                                ${isOwner ? `
+                                <button class="action-btn delete-btn" data-id="${dua.id}" title="Delete">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                                ` : ''}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                `;
+            }).join('');
+
+            // Add event listeners
+            document.querySelectorAll('.ameen-btn').forEach(btn => {
+                btn.addEventListener('click', handleAmeen);
+            });
+            document.querySelectorAll('.share-btn').forEach(btn => {
+                btn.addEventListener('click', handleShare);
+            });
+            document.querySelectorAll('.delete-btn').forEach(btn => {
+                btn.addEventListener('click', handleDelete);
+            });
+        }
+
+        // Get category icon
+        function getCategoryIcon(category) {
+            const icons = {
+                health: '❤️',
+                family: '🏠',
+                wealth: '💰',
+                other: '⭐'
+            };
+            return icons[category] || '⭐';
+        }
+
+        // Handle ameen click
+        async function handleAmeen(e) {
+            const duaId = e.currentTarget.getAttribute('data-id');
+            const dua = duas.find(d => d.id === duaId);
+            
+            if (!dua) return;
+            
+            if (userAmeens[duaId]) {
+                showToast('Already Ameened', 'You have already said Ameen for this prayer', 'warning');
+                return;
+            }
+            
+            userAmeens[duaId] = true;
+            localStorage.setItem('userAmeens', JSON.stringify(userAmeens));
+            
+            try {
+                const { updateDoc, doc, increment } = window.firebase;
+                await updateDoc(doc(window.firebase.db, 'duas', duaId), {
+                    ameens: increment(1),
+                    lastAmeenedAt: new Date().toISOString()
+                });
+                
+                showToast('Ameen Sent', 'Your Ameen has been recorded. May Allah accept the prayer.', 'success');
+            } catch (error) {
+                console.error('Error updating ameens:', error);
+                showToast('Error', 'Failed to send Ameen. Please try again.', 'error');
+            }
+        }
+
+        // Handle share click
+        function handleShare(e) {
+            const duaId = e.currentTarget.getAttribute('data-id');
+            const dua = duas.find(d => d.id === duaId);
+            
+            if (!dua) return;
+            
+            const shareText = `${dua.text}\n\n- Shared via AmeenPray`;
+            
+            if (navigator.share) {
+                navigator.share({
+                    title: 'AmeenPray Dua',
+                    text: shareText,
+                    url: window.location.href
+                });
+            } else {
+                navigator.clipboard.writeText(shareText)
+                    .then(() => {
+                        showToast('Copied', 'Prayer text copied to clipboard', 'success');
+                    })
+                    .catch(err => {
+                        console.error('Failed to copy: ', err);
+                        showToast('Error', 'Failed to copy prayer text', 'error');
+                    });
+            }
+        }
+
+        // Handle delete click
+        async function handleDelete(e) {
+            const duaId = e.currentTarget.getAttribute('data-id');
+            const dua = duas.find(d => d.id === duaId);
+            
+            if (!dua || dua.createdBy !== userId) return;
+            
+            if (confirm('Are you sure you want to delete this prayer?')) {
+                try {
+                    const { deleteDoc, doc } = window.firebase;
+                    await deleteDoc(doc(window.firebase.db, 'duas', duaId));
+                    showToast('Deleted', 'Your prayer has been deleted', 'success');
+                } catch (error) {
+                    console.error('Error deleting document: ', error);
+                    showToast('Error', 'Failed to delete prayer', 'error');
+                }
+            }
+        }
+
+        // Submit new dua
+        async function submitNewDua() {
+            const text = duaText.value.trim();
+            const category = duaCategory.value;
+            const featured = featuredToggle.checked;
+            
+            if (!text) {
+                showToast('Empty Prayer', 'Please write your prayer before submitting', 'warning');
+                return;
+            }
+            
+            if (featured) {
+                showToast('Premium Feature', 'Featured prayers are coming soon!', 'warning');
+                featuredToggle.checked = false;
+            }
+            
+            const newDua = {
+                text,
+                category,
+                ameens: 0,
+                featured: false, // featured, // Temporarily disabled
+                createdAt: new Date().toISOString(),
+                createdBy: userId
+            };
+            
+            try {
+                const { addDoc, collection } = window.firebase;
+                await addDoc(collection(window.firebase.db, 'duas'), newDua);
+                
+                duaText.value = '';
+                featuredToggle.checked = false;
+                showToast('Prayer Posted', 'Your prayer has been shared with the community', 'success');
+            } catch (error) {
+                console.error('Error adding document: ', error);
+                showToast('Error', 'Failed to post your prayer. Please try again.', 'error');
+            }
+        }
+
+        // Load prayer times (mock data)
+        function loadPrayerTimes() {
+            const times = {
+                Fajr: '5:30 AM',
+                Dhuhr: '12:15 PM',
+                Asr: '3:45 PM',
+                Maghrib: '6:20 PM',
+                Isha: '8:00 PM',
+                Sunrise: '6:45 AM'
+            };
+            
+            const prayerTimesContainer = document.getElementById('prayerTimes');
+            prayerTimesContainer.innerHTML = '';
+            
+            Object.entries(times).forEach(([name, time]) => {
+                const prayerTime = document.createElement('div');
+                prayerTime.className = 'prayer-time';
+                prayerTime.innerHTML = `
+                    <div class="prayer-name">${name}</div>
+                    <div class="prayer-time-value">${time}</div>
+                `;
+                prayerTimesContainer.appendChild(prayerTime);
+            });
+        }
+
+        // Setup real-time Firebase listener
+        function setupFirebaseListener() {
+            const { collection, query, orderBy, onSnapshot } = window.firebase;
+            
+            const q = query(collection(window.firebase.db, "duas"), orderBy("createdAt", "desc"));
+            
+            onSnapshot(q, (snapshot) => {
+                updateConnectionStatus(true);
+                
+                duas = [];
+                snapshot.forEach((doc) => {
+                    duas.push({
+                        id: doc.id,
+                        ...doc.data()
+                    });
+                });
+                
+                renderDuas();
+                updateStats();
+                
+                // Show notification for new items
+                const changes = snapshot.docChanges();
+                changes.forEach(change => {
+                    if (change.type === 'added' && change.doc.data().createdBy !== userId) {
+                        const now = Date.now();
+                        if (now - lastUpdateTime > 5000) {
+                            showToast('New Prayer', 'Someone shared a new prayer', 'success');
+                            lastUpdateTime = now;
+                        }
+                    }
+                });
+            }, (error) => {
+                console.error('Error getting documents: ', error);
+                updateConnectionStatus(false);
+                showToast('Connection Error', 'Could not connect to Firebase', 'error');
+            });
+        }
+
+        // Update statistics
+        function updateStats() {
+            document.getElementById('totalDuas').textContent = duas.length;
+            document.getElementById('totalAmeens').textContent = duas.reduce((sum, dua) => sum + (dua.ameens || 0), 0);
+            document.getElementById('todayDuas').textContent = duas.filter(dua => {
+                const today = new Date();
+                const duaDate = new Date(dua.createdAt);
+                return duaDate.toDateString() === today.toDateString();
+            }).length;
+            
+            // Active users (simulated)
+            document.getElementById('activeUsers').textContent = Math.max(1, Math.floor(duas.length / 2));
+        }
+
+        // Initialize the app
+        function initApp() {
+            console.log("Initializing AmeenPray with Advanced Features...");
+            
+            // Initialize settings
+            initializeSettings();
+            
+            // Set up event listeners
+            submitDua.addEventListener('click', submitNewDua);
+            
+            filterBtns.forEach(btn => {
+                if (!btn.id) { // Don't attach to sort button
+                    btn.addEventListener('click', () => {
+                        filterBtns.forEach(b => b.classList.remove('active'));
+                        btn.classList.add('active');
+                        currentFilter = btn.getAttribute('data-filter');
+                        renderDuas();
+                    });
+                }
+            });
+            
+            // Sort toggle
+            sortToggle.addEventListener('click', () => {
+                const sorts = ['newest', 'popular', 'oldest'];
+                const currentIndex = sorts.indexOf(currentSort);
+                currentSort = sorts[(currentIndex + 1) % sorts.length];
+                sortToggle.innerHTML = `<i class="fas fa-sort-amount-${currentSort === 'newest' ? 'down' : currentSort === 'popular' ? 'up' : 'down-alt'}"></i> ${currentSort.charAt(0).toUpperCase() + currentSort.slice(1)}`;
+                renderDuas();
+            });
+            
+            quickBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    duaText.value = btn.getAttribute('data-text');
+                    duaText.focus();
+                });
+            });
+            
+            // Modal handlers
+            settingsBtn.addEventListener('click', () => {
+                settingsModal.style.display = 'block';
+            });
+            
+            closeSettings.addEventListener('click', () => {
+                settingsModal.style.display = 'none';
+            });
+            
+            window.addEventListener('click', (e) => {
+                if (e.target === settingsModal) {
+                    settingsModal.style.display = 'none';
+                }
+            });
+            
+            // Theme toggle
+            themeToggle.addEventListener('click', () => {
+                const icon = themeToggle.querySelector('i');
+                if (icon.classList.contains('fa-moon')) {
+                    icon.classList.remove('fa-moon');
+                    icon.classList.add('fa-sun');
+                    document.body.style.filter = 'invert(1) hue-rotate(180deg)';
+                } else {
+                    icon.classList.remove('fa-sun');
+                    icon.classList.add('fa-moon');
+                    document.body.style.filter = 'none';
+                }
+            });
+            
+            // Load additional features
+            loadPrayerTimes();
+            
+            // Set up Firebase real-time listener
+            setupFirebaseListener();
+            
+            // Show welcome message
+            setTimeout(() => {
+                showToast('Welcome to AmeenPray', 'Share your prayers and receive Ameen from the community. All updates are live across all users!');
+            }, 1000);
+            
+            // Request notification permission
+            if ('Notification' in window && Notification.permission === 'default') {
+                setTimeout(() => {
+                    Notification.requestPermission();
+                }, 3000);
+            }
+        }
+    </script>
+</body>
+</html>
