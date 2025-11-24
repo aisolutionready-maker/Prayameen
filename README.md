@@ -1,0 +1,1 @@
+AmeenPray is a modern, real-time web application that allows Muslims worldwide to share prayers (duas) and receive "Ameen" from the community. Built with Firebase for instant updates across all users.
